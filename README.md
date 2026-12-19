@@ -14,7 +14,7 @@ make run
 
 If you received a ZIP, unzip it and run `make run` inside the extracted folder. The app builds locally and opens at the top of your screen. The build is ad-hoc signed and has not been notarized by Apple.
 
-**Start with the [three sample QRs](Examples/README.md)** on your phone. Use **Next → Scan** on your Mac. You can try the full scanner without showing any of your real accounts. Only attach these public test codes to disposable logins.
+**Start with the [three sample QRs](Examples/README.md)** on your phone. If you have the ZIP, send `Examples/Test-QRs.html` to your phone and open it in a browser, or use the three PNGs in the same folder. Use **Next → Scan** on your Mac. You can try the full scanner without showing any of your real accounts. Only attach these public test codes to disposable logins.
 
 [Watch the 32-second walkthrough](Docs/Walkthrough.gif)
 
