@@ -10,7 +10,9 @@ Getting there was the annoying part. Google Authenticator packs several accounts
 
 That’s what this app does. Apple Passwords shows the codes together so you can match them to your logins. Then the app offers to help you uninstall it.
 
-![The Mac guides you through scanning two export screens, lets you choose accounts, then folds away. Demo accounts only.](Docs/Walkthrough.gif)
+![Three QR scans lead to a review of Orbit, Maple, and Harbor. Apple Passwords then shows all three codes with an Add to Password button for each login.](Docs/Walkthrough.gif)
+
+*The walkthrough uses the [three sample accounts](Examples/README.md). The Apple Passwords window is a screenshot from that test import.*
 
 ## Give it a try
 
