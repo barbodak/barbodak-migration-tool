@@ -72,7 +72,9 @@ final class ExportTests: XCTestCase {
             let handoff = try XCTUnwrap(batch.handoffURL(for: group))
             let result = try ExportPage(handoff.absoluteString)
             XCTAssertEqual(result.accounts.map(\.service), ["First", "Second"])
-            XCTAssertEqual(result.accounts.map { $0.setupURL() }, group.map { $0.setupURL() })
+            XCTAssertEqual(result.accounts.map(\.username), group.map(\.username))
+            let date = Date(timeIntervalSince1970: 59)
+            XCTAssertEqual(result.accounts.map { $0.code(at: date) }, group.map { $0.code(at: date) })
         }
     }
 
@@ -120,7 +122,7 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(batch.pages.count, 1)
     }
 
-    func testGuidedHandoffKeepsEachNameWithItsOwnLink() throws {
+    func testTenSelectedAccountsUseOneImport() throws {
         var batch = Batch()
         for index in (0..<12).reversed() {
             try batch.add(
@@ -130,17 +132,15 @@ final class ExportTests: XCTestCase {
                         kind: index == 4 ? 1 : 2, key: "sample-\(index)")))
         }
         let selection = Set(batch.accounts.filter { $0.service != "Login 7" }.map(\.id))
-        let steps = batch.groups(selecting: selection, combined: false)
-        XCTAssertEqual(steps.count, 10)
-        let expected = [0, 1, 2, 3, 5, 6, 8, 9, 10, 11]
-        for (index, step) in zip(expected, steps) {
-            XCTAssertEqual(step.count, 1)
-            let item = try XCTUnwrap(step.first)
-            XCTAssertEqual(item.service, "Login \(index)")
-            let link = try XCTUnwrap(item.setupURL())
-            XCTAssertEqual(link.path, "/" + item.service + ":" + item.username)
-            XCTAssertEqual(link, batch.accounts[index].setupURL())
-        }
+        let groups = batch.groups(selecting: selection)
+        XCTAssertEqual(groups.count, 1)
+        let url = try XCTUnwrap(batch.handoffURL(for: XCTUnwrap(groups.first)))
+        let imported = try ExportPage(url.absoluteString)
+        let expected = [0, 1, 2, 3, 5, 6, 8, 9, 10, 11].map { batch.accounts[$0] }
+        XCTAssertEqual(imported.accounts.map(\.service), expected.map(\.service))
+        XCTAssertEqual(imported.accounts.map(\.username), expected.map(\.username))
+        let date = Date(timeIntervalSince1970: 59)
+        XCTAssertEqual(imported.accounts.map { $0.code(at: date) }, expected.map { $0.code(at: date) })
     }
 
     func testSelectionAndCombinedHandoff() throws {
@@ -167,22 +167,28 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(entry.code(at: Date(timeIntervalSince1970: 1_111_111_109)), "07081804")
     }
 
-    func testDocumentedSetupFormat() throws {
-        let entry = try ExportPage(sample(service: "Work/Dev", digits: 2)).accounts[0]
-        XCTAssertEqual(entry.username, "alex+test@example.org")
-        let url = try XCTUnwrap(entry.setupURL())
-        XCTAssertEqual(url.scheme, "apple-otpauth")
-        XCTAssertEqual(url.host, "totp")
-        XCTAssertTrue(url.absoluteString.contains("Work%2FDev:alex%2Btest%40example.org"))
-        XCTAssertTrue(url.absoluteString.contains("secret=MZXW6YTBOI"))
-        XCTAssertTrue(url.absoluteString.contains("digits=8"))
+    func testOversizedSelectionSplitsIntoBoundedImportsInOrder() throws {
+        var batch = Batch()
+        for i in 0..<110 {
+            try batch.add(ExportPage(sample(UInt8(i), total: 110, service: "Long test service name \(i)")))
+        }
+        let groups = batch.groups(selecting: Set(batch.accounts.map(\.id)))
+        XCTAssertGreaterThan(groups.count, 1)
+        XCTAssertLessThan(groups.count, batch.accounts.count)
+        var services: [String] = []
+        for group in groups {
+            XCTAssertLessThanOrEqual(group.count, 128)
+            let url = try XCTUnwrap(batch.handoffURL(for: group))
+            XCTAssertLessThanOrEqual(url.absoluteString.utf8.count, 8192)
+            services += try ExportPage(url.absoluteString).accounts.map(\.service)
+        }
+        XCTAssertEqual(services, batch.accounts.map(\.service))
     }
 
     func testUnsupportedAccounts() throws {
         for value in [sample(kind: 1), sample(algorithm: 3), sample(digits: 4)] {
             var batch = Batch()
             try batch.add(ExportPage(value))
-            XCTAssertNil(batch.accounts[0].setupURL())
             XCTAssertTrue(batch.groups(selecting: [0]).isEmpty)
             XCTAssertNil(batch.handoffURL(for: batch.accounts))
         }

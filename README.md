@@ -1,64 +1,58 @@
 # Barbodak’s Migration Tool
 
-A small Swift app for moving time-based verification codes from Google Authenticator to Apple Passwords on macOS 15 or newer. No third-party dependencies.
+**Move your verification codes from Google Authenticator to Apple Passwords using your Mac’s camera.**
 
-## Try it on your Mac
+I built this for a friend. If you’ve ever unlocked your phone, found the right account in Google Authenticator, and looked back at your Mac just in time to watch the code expire, you’ll know why.
 
-Requires macOS 15 or newer and Xcode or Apple’s Command Line Tools with a macOS 15 or newer SDK. With Homebrew installed, paste this into Terminal to install and launch the app.
+I’d much rather [unlock Passwords with Touch ID](https://support.apple.com/en-gb/105115). When [AutoFill offers the code](https://support.apple.com/guide/passwords/mchl873a6e72/mac), I can sign in without typing six digits or leaving a live code on my clipboard.
 
-```sh
-brew tap barbodak/migration-tool https://github.com/barbodak/barbodak-migration-tool.git && brew install barbodak/migration-tool/barbodak-migration-tool && barbodak-migration-tool
-```
+Getting there was the annoying part. Google Authenticator packs several accounts into each QR code. A big export can span several screens. I wanted to hold my phone up to my Mac, scan the whole export, and pick the logins to keep.
 
-**[Open the three test QRs on your phone](Examples/README.md)** and choose **Next → Scan** on your Mac. Use only disposable logins with these public test codes. For a preview without camera access, run `barbodak-migration-tool --demo`.
+That’s what this app does. Apple Passwords shows the codes together so you can match them to your logins. Then the app offers to help you uninstall it.
 
-[Watch the 32-second walkthrough](Docs/Walkthrough.gif) · [Download the offline test page](https://github.com/barbodak/barbodak-migration-tool/releases/download/v0.1.0/Test-QRs.html)
+![The Mac guides you through scanning two export screens, lets you choose accounts, then folds away. Demo accounts only.](Docs/Walkthrough.gif)
 
-To remove the Homebrew installation, run `brew uninstall barbodak-migration-tool` and `brew untap barbodak/migration-tool`.
+## Give it a try
 
-## Build without Homebrew
+On a Mac running **macOS 15 or later** with [Homebrew](https://brew.sh), paste this into Terminal. It builds the app on your Mac and opens it just below the camera.
 
 ```sh
-git clone https://github.com/barbodak/barbodak-migration-tool.git
-cd barbodak-migration-tool
-make run
+brew tap barbodak/migration-tool https://github.com/barbodak/barbodak-migration-tool.git && \
+  brew install barbodak/migration-tool/barbodak-migration-tool && \
+  barbodak-migration-tool
 ```
 
-If you received a ZIP, unzip it and run `make run` inside the extracted folder. The app builds locally and opens at the top of your screen. The build is ad-hoc signed and has not been notarized by Apple.
+Want a practice run? [Open these three sample codes on your phone](Examples/README.md) and scan them in order. They’re public test codes, so use throwaway logins only. You can also run `barbodak-migration-tool --demo` to try the interface without opening the camera or Passwords.
 
-## Local commands
+## Move your codes
 
-| Command | Result |
-| --- | --- |
-| `make demo` | Try five sample accounts across two export screens without a camera or Passwords |
-| `make run` | Build and launch the sandboxed app |
-| `make test` | Run the automated tests |
-| `make snapshots` | Render only the synthetic walkthrough into `.build/demo-*.png` |
+1. **On your phone**, open Google Authenticator and choose **☰ → Transfer accounts → Export accounts**. Select the accounts and tap **Next**.
+2. **On your Mac**, allow camera access and choose **Scan**. Face the phone screen toward the Mac. Line up the middle of the phone with the camera, with half the phone above the display. Pull straight back over about a second, keeping the screens parallel. If there’s another QR, the large number on the left tells you which screen to show.
+3. **Choose what to move.** Uncheck anything you want to skip. Choose **Open in Passwords** to send the selection together. The panel folds away.
+4. **In Apple Passwords**, click **Add to Password…** beside each code and choose the matching login or create one. Only the accounts you save there will be added.
+5. Click the chevron beside the camera to return. If you see **Open next group**, finish that group too. Choose **Finish and clear** when you’re done.
 
-The panel unfolds from the built-in camera cutout or the top center of a display without a notch. Its expanded width stays the same throughout the migration. Return advances the setup prompts. Use the minus control to collapse the panel and pause scanning. Click the chevron beside the camera to resume. Escape or Command-Q quits and discards the session.
+**Keep Google Authenticator until you’ve tested every login.**
 
-## Move accounts
+## What happens to your codes?
 
-1. Allow camera access when prompted on your Mac. The camera stays off until you choose **Scan**. Open Google Authenticator on your phone. Pick **Transfer accounts → Export accounts**. Some versions use **Transfer codes → Export codes**.
-2. Select accounts, tap Next on the phone, then choose **Scan** on your Mac. Rest the phone lightly against the display, screen to screen, without pressing or sliding. Line up the middle of the phone with the lens, leaving half above the display. Use the centerline and the shaded bottom-edge range as approximate guides. Pull straight toward you over about one second, keeping the screens parallel. The side view shows the motion.
-   - There is no live camera preview. When the phone edges or QR code are visible, arrows indicate which way to move. The camera cannot measure the center of the phone while it covers the lens.
-   - A chime cues the pull when the camera detects coverage. The scanner can read the code even if the cue is missed. A different sound confirms a new page.
-   - If the code doesn't scan, bring the phone back flat and repeat. For multiple screens, show the requested page from the same export. Duplicate scans are ignored.
-3. Review the accounts. **Show codes** lets you check the current codes against the phone. Clear any checkmarks you don't want to transfer.
-4. Leave **One at a time** selected and choose **Open in Passwords**. The header stays above Passwords and shows the current service, username when available, and position. Match that login in Passwords before clicking **Next** in the header. If you dismiss the prompt, **Open again** repeats the same account. The back arrow returns to review with earlier steps deselected.
-5. For a combined request, select **Together without name guidance** before opening Passwords. The app cannot track individual prompts inside a group. If you switch back to guided setup, dismiss the group in Passwords and deselect any accounts you already added.
-6. Check that the codes match and test sign-in before removing anything from Google Authenticator. **Finish and clear** drops the scan session from memory. It doesn't change Google Authenticator.
+The app scans on your Mac. Its [sandbox permissions](Packaging/BarbodakMigrationTool.entitlements) allow camera access and give it no network access. It keeps the scan in memory and doesn’t save photos, QR codes, or setup keys to disk. Clearing the session or quitting discards the scan. Apple Passwords keeps the accounts you save and handles any iCloud sync. The optional GitHub links open in your browser only if you click them.
 
-## Scope and privacy
+You probably only need this app once. I don’t want it hanging around your menu bar forever. The last screen lets you copy this command, then quit.
 
-- Reads compatible Google migration QRs by validating the account fields and screen metadata, including exports with a different version marker. Supports time-based SHA-1, 30-second, six- or eight-digit codes. Unsupported entries are disabled. Single-site setup QRs aren't Google exports.
-- The default guided transfer uses [Apple’s verification code links](https://developer.apple.com/documentation/authenticationservices/securing-logins-with-icloud-keychain-verification-codes) one at a time. Opening a link does not confirm that an account was saved. The optional bulk transfer uses an undocumented combined migration URL.
-- The app processes images locally and keeps the batch in memory. The app sandbox has camera access and no network entitlements. No account data goes to the clipboard, files, terminal, or analytics. The optional copy button copies only the uninstall command.
-- Setup links contain secrets. They pass through macOS to Passwords with recent items disabled. The app can't guarantee memory erasure or control OS diagnostics, screen recording, or Passwords sync. Avoid sharing the screen during migration.
-- Tested with generated exports and the [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) test vectors. Verify a multi-screen scan and Passwords matching on a test account before using real logins. The demo intentionally bypasses both the camera and the actual handoff.
+```sh
+brew uninstall barbodak-migration-tool
+```
 
-## Homebrew packaging
+<details>
+<summary>Installation, privacy, and troubleshooting</summary>
 
-The formula builds the sandboxed app from source. For local testing, `./Packaging/formula.sh local` generates a source archive and a matching formula in `dist/`. The local formula refers to the current folder on your Mac.
+- **Already installed?** Run `brew update && brew upgrade barbodak/migration-tool/barbodak-migration-tool`. To remove the tap after uninstalling, run `brew untap barbodak/migration-tool`.
+- **Building from source?** You'll need Xcode or Apple's Command Line Tools with a macOS 15 or newer SDK. [Download the source](https://github.com/barbodak/barbodak-migration-tool/archive/refs/heads/main.zip), unzip it, and run `make run` in the folder. Both installation methods build locally. The app is ad-hoc signed and hasn't been notarized by Apple.
+- **Missed a QR?** Repeat the motion or go back to the requested export screen. Duplicate scans are ignored. The scanner expects Google Authenticator exports and supports time-based SHA-1 codes with a 30-second period and six or eight digits.
+- **Can't find a login?** Right-click a review row to copy the service or username. The app clears its copy after about a minute or when the session ends if the clipboard is unchanged. Clipboard managers may keep a copy. The app never copies setup keys or rotating codes.
+- **Dismissed the import?** Reopen the panel and choose **Open again**, or go back and uncheck accounts you already added. The app uses an undocumented migration link to open Apple Passwords and can't tell which logins you saved. The link contains setup keys. Keep your screen private during migration.
+- **Prefer separate devices?** Saving a password and its code together changes what someone with access to your unlocked vault can reach. You can leave individual accounts in Google Authenticator.
+- **Want to inspect the build?** See the [Homebrew formula](Formula/barbodak-migration-tool.rb), [build script](Packaging/build.sh), and [tests](Tests/MigrationTests). Run `make test` to check the code locally.
 
-To prepare a release, run `./Packaging/formula.sh OWNER/REPOSITORY`, attach the exact generated archive to the corresponding GitHub release, and put the formula in a Homebrew tap. The script does not publish files. The formula requires a download URL accessible to Homebrew.
+</details>

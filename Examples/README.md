@@ -4,7 +4,7 @@ Open this page on your phone. On your Mac, launch **Barbodak’s Migration Tool*
 
 All three belong to **one batch**. Hold one code at a time in front of the camera, with your phone parallel to the display. Scroll to the next image when the app asks. The account list appears after all three scans.
 
-**These keys are public. Use throwaway logins only.** You can stop at review. To try the Passwords step too, create three dummy entries in Apple Passwords with the website and username shown under each heading. Use made-up passwords. Choose **One at a time** in the migration app, follow the header, then delete the dummy entries when you finish.
+**These keys are public. Use throwaway logins only.** You can stop at review. To try the Passwords step too, create three dummy entries in Apple Passwords with the website and username shown under each heading. Use made-up passwords. Choose **Open in Passwords** to see all three codes together. Use **Add to Password…** to match each code to its dummy login. Delete the dummy entries when you finish.
 
 ## 1 of 3 · Demo Orbit
 

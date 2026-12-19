@@ -7,12 +7,10 @@ struct Scanner<Back: View, Steps: View>: View {
     let notch: Notch
     let back: Back
     let steps: Steps
+    let reveal: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     private var atDisplay: Bool { notch.builtIn && flow.usesBuiltInCamera }
-    private var nextPage: String {
-        "Screen \((flow.batch.missing ?? 0) + 1) of \(flow.batch.total)"
-    }
 
     private var direction: PhoneAlignment? { flow.hint == nil ? flow.alignment : nil }
 
@@ -24,7 +22,6 @@ struct Scanner<Back: View, Steps: View>: View {
         case .steady: return "Hold steady"
         case .retry: return "Try another pass"
         case .place:
-            if flow.batch.total > 0 { return nextPage }
             return atDisplay ? "Center your phone" : "Face the camera"
         }
     }
@@ -38,12 +35,39 @@ struct Scanner<Back: View, Steps: View>: View {
         switch flow.cue {
         case .pull: return "Move the phone toward you over one second."
         case .steady: return "Keep the whole QR code in view."
-        case .place where flow.batch.total > 0:
-            return "Show this code on your phone. Repeat the same motion."
         case .place, .retry:
             return atDisplay
                 ? "Place it flat, screen to screen. Leave half the phone above the camera."
                 : "Center the QR code in front of the camera, with the phone facing the lens."
+        }
+    }
+
+    @ViewBuilder private var guidance: some View {
+        if let index = flow.batch.missing, flow.hint == nil {
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Scan screen").font(.system(size: 23, design: .serif)).tracking(-0.45).accessibilityHidden(
+                    true)
+                ScreenNumber(number: index + 1, total: flow.batch.total, height: notch.height(.scan))
+                    .id(flow.batch.pages.count)
+                Group {
+                    if flow.cue != .place {
+                        Text(title)
+                    } else if let last = flow.lastScannedIndex, index == last + 1 {
+                        Text("Tap **Next** on your phone, then scan again.")
+                    } else {
+                        Text("Find this QR code on your phone and scan it.")
+                    }
+                }.lineLimit(2, reservesSpace: true).font(.system(size: 15)).foregroundStyle(.white.opacity(0.9))
+                    .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 9) {
+                Text(title).font(.system(size: 23, design: .serif)).tracking(-0.45)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Text(instruction).font(.system(size: 14)).lineSpacing(3)
+                    .foregroundStyle(.white.opacity(0.76))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -57,11 +81,7 @@ struct Scanner<Back: View, Steps: View>: View {
                     if flow.devices.count > 1 { cameraMenu }
                 }.padding(.leading, -6)
                 Spacer()
-                Text(title).font(.system(size: 23, design: .serif)).tracking(-0.45)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                Text(instruction).font(.system(size: 14)).lineSpacing(3)
-                    .foregroundStyle(.white.opacity(0.76)).padding(.top, 9)
-                    .fixedSize(horizontal: false, vertical: true)
+                guidance
                 Spacer()
                 if flow.demo {
                     Primary(name: "Try sample \(flow.batch.pages.count + 1) of 2") {
@@ -97,6 +117,7 @@ struct Scanner<Back: View, Steps: View>: View {
                 }
             }.frame(width: side)
         }
+        .opacity(max(0, min(1, (reveal - 0.32) / 0.68)))
         .background(alignment: .top) {
             if atDisplay {
                 PlacementGuide(notch: notch)
@@ -136,6 +157,30 @@ struct Scanner<Back: View, Steps: View>: View {
         .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Choose camera")
     }
 
+}
+
+private struct ScreenNumber: View {
+    let number: Int
+    let total: Int
+    let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var appeared = false
+
+    var body: some View {
+        let size = min(height * 0.26, total < 10 ? 98 : total < 100 ? 76 : 52)
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Text(String(number)).font(.system(size: size, weight: .light)).tracking(-size * 0.05)
+            Text("/").font(.system(size: size * 0.6, weight: .ultraLight)).foregroundStyle(.white.opacity(0.45))
+            Text(String(total)).font(.system(size: size * 0.48, weight: .light)).foregroundStyle(
+                .white.opacity(0.74))
+        }
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
+        .scaleEffect(reduce || appeared ? 1 : 0.65, anchor: .leading)
+        .onAppear {
+            withAnimation(reduce ? nil : .spring(duration: 0.52, bounce: 0.27)) { appeared = true }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Scan screen \(number) of \(total)")
+    }
 }
 
 extension PhoneAlignment {

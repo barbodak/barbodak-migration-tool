@@ -51,7 +51,7 @@ struct Notch {
         case .done: return 239
         case .scan: return ceil(max(270, guideScale * 87 + 32))
         case .review: return 392
-        case .transfer: return 84
+        case .transfer: return 239
         }
     }
 

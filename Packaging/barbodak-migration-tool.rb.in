@@ -2,7 +2,7 @@ class BarbodakMigrationTool < Formula
   desc "Move Google Authenticator codes to Apple Passwords on your Mac"
   homepage "@HOMEPAGE@"
   url "@ARCHIVE@"
-  version "0.1.0"
+  version "@VERSION@"
   sha256 "@SHA256@"
 
   depends_on macos: :sequoia

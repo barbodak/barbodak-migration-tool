@@ -67,40 +67,6 @@ public struct Account: Identifiable, Equatable {
         return String(format: "%0*u", Int32(digits), truncated % (digits == 8 ? 100_000_000 : 1_000_000))
     }
 
-    // Single-account setup link. This URL contains a secret. Never log it.
-    public func setupURL() -> URL? {
-        guard unsupported == nil else { return nil }
-        var parts = URLComponents()
-        parts.scheme = "apple-otpauth"
-        parts.host = "totp"
-        let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
-        let name = service.addingPercentEncoding(withAllowedCharacters: safe) ?? ""
-        let user = username.addingPercentEncoding(withAllowedCharacters: safe) ?? ""
-        parts.percentEncodedPath = "/" + name + (user.isEmpty ? "" : ":" + user)
-        parts.queryItems = [
-            URLQueryItem(name: "secret", value: Self.base32(secret)),
-            URLQueryItem(name: "issuer", value: service),
-            URLQueryItem(name: "digits", value: String(digits)),
-        ]
-        return parts.url
-    }
-
-    private static func base32(_ data: Data) -> String {
-        let symbols = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".utf8)
-        var buffer: UInt16 = 0
-        var length = 0
-        var output = [UInt8]()
-        for byte in data {
-            buffer = (buffer << 8) | UInt16(byte)
-            length += 8
-            while length >= 5 {
-                length -= 5
-                output.append(symbols[Int((buffer >> length) & 31)])
-            }
-        }
-        if length > 0 { output.append(symbols[Int((buffer << (5 - length)) & 31)]) }
-        return String(decoding: output, as: UTF8.self)
-    }
 }
 
 public struct ExportPage: Equatable {
@@ -158,22 +124,29 @@ public struct Batch {
     public var ordered: [ExportPage] { pages.values.sorted { $0.index < $1.index } }
     public var accounts: [Account] { ordered.flatMap(\.accounts) }
 
-    public func groups(selecting ids: Set<Int>, combined: Bool = true) -> [[Account]] {
-        guard complete else { return [] }
-        let pages = ordered.map { $0.accounts.filter { ids.contains($0.id) && $0.unsupported == nil } }.filter {
-            !$0.isEmpty
+    public func groups(selecting ids: Set<Int>) -> [[Account]] {
+        guard complete, let first = pages[0] else { return [] }
+        let chosen = accounts.filter { ids.contains($0.id) && $0.unsupported == nil }
+        guard !chosen.isEmpty else { return [] }
+        // Pack across source screens, splitting only when a combined link is too large.
+        var groups: [[Account]] = []
+        var start = 0
+        while start < chosen.count {
+            var low = start + 1
+            var high = min(chosen.count, start + 128)
+            while low < high {
+                let end = (low + high + 1) / 2
+                let url = ExportPage.handoffURL(Array(chosen[start..<end]), batch: first.batch)
+                if let url, url.absoluteString.utf8.count <= 8192 {
+                    low = end
+                } else {
+                    high = end - 1
+                }
+            }
+            groups.append(Array(chosen[start..<low]))
+            start = low
         }
-        let all = pages.flatMap { $0 }
-        guard !all.isEmpty else { return [] }
-        // A guided step owns the account shown in the header and sent to Passwords.
-        if !combined { return all.map { [$0] } }
-        // Keep combined links within scanner-sized bounds.
-        if all.count <= 128, let url = ExportPage.handoffURL(all, batch: ordered[0].batch),
-            url.absoluteString.utf8.count <= 8192
-        {
-            return [all]
-        }
-        return pages
+        return groups
     }
 
     public func handoffURL(for group: [Account]) -> URL? {

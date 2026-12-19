@@ -7,6 +7,7 @@ struct Island: View {
     let notch: Notch
     @State private var copied = false
     @State private var reveal = false
+    @State private var selectionVisible = false
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
@@ -42,17 +43,16 @@ struct Island: View {
                             cameraAccess
                         case .guide:
                             instructions(export: false) { flow.stage = .select }
-                        case .select:
-                            instructions(export: true) { flow.scan() }
-                        case .scan: scan
+                        case .select, .scan: scan(panelHeight: size.size.height)
                         case .review: review
                         case .transfer: transfer
                         case .done: done
                         }
                     }
-                    .padding(.horizontal, flow.stage == .scan ? 0 : 14)
-                    .frame(width: width - 48, height: notch.height(flow.stage) - 20)
-                    .id(flow.stage).transition(.opacity).opacity(progress)
+                    .padding(.horizontal, flow.stage == .scan || flow.stage == .select ? 0 : 14)
+                    .frame(width: width - 48, height: notch.height(flow.stage) - 20, alignment: .top)
+                    .id(flow.stage == .scan ? Flow.Stage.select : flow.stage)
+                    .transition(.opacity).opacity(progress)
                     .animation(reduce ? nil : .easeOut(duration: 0.18), value: flow.stage)
                 }
             }.frame(width: size.size.width, height: size.size.height, alignment: .top)
@@ -154,18 +154,48 @@ struct Island: View {
         }
     }
 
-    @ViewBuilder private var scan: some View {
-        if flow.denied || flow.cameraFailed {
-            cameraAccess.frame(maxHeight: 254)
-        } else {
-            Scanner(flow: flow, notch: notch, back: back, steps: stepNumber)
+    private func scan(panelHeight: CGFloat) -> some View {
+        let selecting = flow.stage == .select
+        let height = notch.height(.scan)
+        let visible = max(0, panelHeight - notch.barHeight)
+        let start = notch.height(.select)
+        let fraction = reduce ? 1 : min(1, max(0, (visible - start) / (height - start)))
+        // Keep the live illustration through the first part of the expansion.
+        // On resume there is no outgoing illustration to show.
+        return ZStack(alignment: .top) {
+            if selecting || (selectionVisible && fraction < 0.4) {
+                instructions(export: true) { flow.scan() }
+                    .padding(.horizontal, 14)
+                    .frame(height: start - 20)
+                    .scaleEffect(selecting ? 1 : 1 - fraction * 0.19, anchor: .top)
+                    .opacity(selecting ? 1 : max(0, 1 - fraction / 0.4))
+                    .allowsHitTesting(selecting).accessibilityHidden(!selecting)
+                    .onAppear { selectionVisible = true }
+                    .onDisappear { selectionVisible = false }
+            }
+            if !selecting {
+                if flow.denied || flow.cameraFailed {
+                    cameraAccess.frame(maxHeight: 254)
+                } else {
+                    Scanner(flow: flow, notch: notch, back: back, steps: stepNumber, reveal: fraction)
+                        .frame(height: height - 20)
+                        .scaleEffect(reduce ? 1 : min(1, visible / height), anchor: .top)
+                        .opacity(min(1, fraction * 2.4))
+                }
+            }
         }
+    }
+
+    private var reviewStatus: String {
+        if let hint = flow.hint { return hint }
+        if let field = flow.copiedField { return field == .service ? "Service copied" : "Username copied" }
+        return flow.batch.total == 1 ? "Scan complete" : "All \(flow.batch.total) screens scanned"
     }
 
     private var review: some View {
         VStack(spacing: 9) {
             navigation("Choose accounts")
-            Text(flow.batch.total == 1 ? "Scan complete" : "All \(flow.batch.total) screens scanned")
+            Text(reviewStatus)
                 .font(.system(size: 13)).foregroundStyle(.white.opacity(0.65)).padding(.top, -5)
             HStack {
                 Button(flow.selected.count == flow.eligible.count ? "Deselect all" : "Select all") {
@@ -206,6 +236,12 @@ struct Island: View {
                         }.buttonStyle(.plain).disabled(item.unsupported != nil)
                             .accessibilityValue(flow.selected.contains(item.id) ? "Selected" : "Unselected")
                             .help(item.service + " " + item.username)
+                            .contextMenu {
+                                Button("Copy service") { flow.copySearch(.service, from: item) }
+                                if !item.username.isEmpty {
+                                    Button("Copy username") { flow.copySearch(.username, from: item) }
+                                }
+                            }
                         Rectangle().fill(.white.opacity(0.11)).frame(height: 0.5).padding(.leading, 48)
                     }
                 }
@@ -214,76 +250,42 @@ struct Island: View {
             HStack {
                 stepNumber
                 Spacer()
-                if flow.selected.count > 1 {
-                    Picker("Transfer mode", selection: $flow.combined) {
-                        Text("One at a time").tag(false)
-                        Text("Together without name guidance").tag(true)
-                    }.labelsHidden().pickerStyle(.menu).fixedSize()
-                        .padding(.trailing, 10)
-                }
                 Primary(name: flow.demo ? "Preview transfer" : "Open in Passwords (\(flow.selected.count))") {
                     flow.beginTransfer()
                 }
                 .disabled(flow.selected.isEmpty)
             }.padding(.trailing, -9).padding(.bottom, -6)
-        }
+        }.disabled(flow.inFlight)
     }
 
     private var transfer: some View {
-        let single = flow.current.count == 1
         let last = flow.position + 1 == flow.groups.count
-        let count = "\(flow.position + 1) of \(flow.groups.count)"
-        return HStack(spacing: 18) {
-            back
-            Text(single ? count : "Group " + count)
-                .font(.system(size: 14, weight: .medium)).monospacedDigit()
-                .foregroundStyle(.white.opacity(0.7)).fixedSize()
-            Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 36)
-            VStack(alignment: .leading, spacing: 3) {
-                if single, let account = flow.current.first {
-                    Text(account.service).font(.system(size: 22, design: .serif))
-                        .lineLimit(1).truncationMode(.middle).privacySensitive()
-                    if !account.username.isEmpty {
-                        Text(account.username).font(.system(size: 14)).foregroundStyle(.white.opacity(0.76))
-                            .lineLimit(1).truncationMode(.middle).privacySensitive()
-                    }
-                } else {
-                    Text("\(flow.current.count) accounts together").font(.system(size: 20, design: .serif))
+        return VStack(spacing: 12) {
+            Spacer()
+            heading(flow.demo ? "Demo transfer" : "Check Passwords")
+            caption(
+                flow.hint
+                    ?? (flow.demo
+                        ? "No codes were sent to Passwords."
+                        : "Confirm that your codes match Google Authenticator before clearing this session."))
+            if flow.groups.count > 1 {
+                Text("Group \(flow.position + 1) of \(flow.groups.count)").font(.system(size: 13))
+            }
+            Spacer()
+            HStack(spacing: 14) {
+                back
+                if !flow.demo && flow.sent {
+                    Button("Open again") { flow.send() }.buttonStyle(Secondary())
                 }
-            }
-            .help(
-                single
-                    ? [flow.current.first?.service, flow.current.first?.username].compactMap { $0 }.joined(
-                        separator: "  ") : ""
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(transferHint(single: single, last: last))
-                .font(.system(size: 13)).lineSpacing(2).foregroundStyle(.white.opacity(0.7))
-                .frame(width: min(212, notch.width * 0.23), alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-            if flow.sent && !flow.demo {
-                Button("Open again") { flow.send() }.buttonStyle(Secondary()).disabled(flow.inFlight)
-                    .help("Reopen the same request if you dismissed it in Passwords")
-            }
-            Primary(
-                name: flow.sent
-                    ? (last ? "Finish and clear" : "Next") : (flow.inFlight ? "Opening…" : "Try again"),
-                symbol: last && flow.sent ? "checkmark" : "arrow.right"
-            ) {
-                if flow.sent { flow.advance() } else { flow.send() }
-            }.disabled(flow.inFlight).fixedSize()
-        }
-        .padding(.trailing, -9)
-    }
-
-    private func transferHint(single: Bool, last: Bool) -> String {
-        if let hint = flow.hint { return hint }
-        if flow.demo { return "Demo only. No codes sent to Passwords." }
-        if flow.inFlight { return "Opening Passwords…" }
-        if !single { return "Match this group in Passwords. Return to review for name guidance." }
-        return last
-            ? "Choose this login in Passwords, then finish."
-            : "Choose this login in Passwords, then click Next."
+                Spacer()
+                Primary(
+                    name: flow.sent ? (last ? "Finish and clear" : "Open next group") : "Try again",
+                    symbol: last && flow.sent ? "checkmark" : "arrow.right"
+                ) {
+                    if flow.sent { flow.advance() } else { flow.send() }
+                }
+            }.padding(.trailing, -9).padding(.bottom, -6)
+        }.disabled(flow.inFlight)
     }
 
     private var done: some View {
@@ -291,6 +293,20 @@ struct Island: View {
             Spacer()
             heading("Session cleared")
             caption("Keep Google Authenticator until you’ve tested every login.")
+            HStack(spacing: 10) {
+                Link("Made by @barbodak", destination: URL(string: "https://github.com/barbodak")!)
+                    .help("View @barbodak on GitHub")
+                Text("·").accessibilityHidden(true)
+                Link(destination: URL(string: "https://github.com/barbodak/barbodak-migration-tool")!) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "star").accessibilityHidden(true)
+                        Text("Star on GitHub")
+                    }
+                }.help("Open the project on GitHub")
+            }
+            .font(.system(size: 13, weight: .medium))
+            .buttonStyle(.plain)
+            .foregroundStyle(.white.opacity(0.7))
             Spacer()
             HStack {
                 Button(copied ? "Copied uninstall command" : "Copy Homebrew uninstall command") {

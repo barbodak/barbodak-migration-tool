@@ -12,6 +12,7 @@ final class Flow: ObservableObject {
     @Published var stage: Stage = .guide
     @Published var collapsed = false
     @Published var batch = Batch()
+    @Published private(set) var lastScannedIndex: Int?
     @Published var selected = Set<Int>()
     @Published var hint: String?
     @Published var denied = false
@@ -24,7 +25,9 @@ final class Flow: ObservableObject {
     @Published var deviceID: String?
     @Published var inFlight = false
     @Published var sent = false
-    @Published var combined = false
+    @Published private(set) var copiedField: SearchField?
+    private let clipboard = SearchClipboard(board: .general)
+    private var expiry: Task<Void, Never>?
     @Published private(set) var groups: [[Account]] = []
     @Published var position = 0
     let demo = CommandLine.arguments.contains("--demo")
@@ -62,8 +65,8 @@ final class Flow: ObservableObject {
         stop()
         stage = destination
         batch = Batch()
+        lastScannedIndex = nil
         selected = []
-        combined = false
         groups = []
         position = 0
         sent = false
@@ -73,6 +76,7 @@ final class Flow: ObservableObject {
         cameraFailed = false
     }
     func stop() {
+        clearSearch()
         pacing?.cancel()
         cue = .place
         alignment = nil
@@ -163,6 +167,7 @@ final class Flow: ObservableObject {
         do {
             let page = try result.get()
             let added = try batch.add(page)
+            lastScannedIndex = page.index
             pacing?.cancel()
             cue = .place
             hint = nil
@@ -184,29 +189,44 @@ final class Flow: ObservableObject {
         }
     }
 
+    func copySearch(_ field: SearchField, from account: Account) {
+        guard stage == .review, !inFlight, clipboard.copy(field, from: account)
+        else { return }
+        copiedField = field
+        expiry?.cancel()
+        expiry = Task { [weak self] in
+            for _ in 0..<60 {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                if self?.clipboard.isCurrent != true { break }
+            }
+            self?.clearSearch()
+        }
+    }
+
+    private func clearSearch() {
+        expiry?.cancel()
+        expiry = nil
+        clipboard.clear()
+        copiedField = nil
+    }
+
     func beginTransfer() {
-        guard !inFlight else { return }
-        groups = batch.groups(selecting: selected, combined: combined && selected.count > 1)
+        guard stage == .review, !inFlight else { return }
+        groups = batch.groups(selecting: selected)
         guard !groups.isEmpty else { return }
         position = 0
         sent = false
         hint = nil
-        stage = .transfer
         send()
     }
     func send() {
         guard !inFlight, !current.isEmpty else { return }
         hint = nil
         if demo {
-            sent = true
+            didOpen()
             return
         }
-        let url: URL?
-        if current.count == 1 {
-            url = current.first?.setupURL()
-        } else {
-            url = batch.handoffURL(for: current)
-        }
+        let url = batch.handoffURL(for: current)
         // Never route a setup key to a third-party default URL handler.
         let passwords = URL(fileURLWithPath: "/System/Applications/Passwords.app")
         guard let url, Bundle(url: passwords)?.bundleIdentifier == "com.apple.Passwords" else {
@@ -223,18 +243,29 @@ final class Flow: ObservableObject {
             Task { @MainActor in
                 guard let self, self.generation == token else { return }
                 self.inFlight = false
-                self.sent = opened
-                // Opening the URL doesn't tell us whether the user saved the code.
-                // Keep the header unchanged until the user explicitly advances.
-                if !opened { self.hint = "Couldn’t open Passwords. Try again." }
+                if opened {
+                    self.didOpen()
+                } else {
+                    self.collapsed = false
+                    self.hint = "Couldn’t open Passwords. Try again."
+                }
             }
         }
     }
+    private func didOpen() {
+        // Passwords owns the import sheet. Keep the batch available for retry
+        // until the user returns and explicitly clears it.
+        sent = true
+        collapsed = true
+        stage = .transfer
+    }
+
     func advance() {
         guard stage == .transfer, sent, !inFlight, !current.isEmpty else { return }
         if position + 1 == groups.count {
             reset(to: .done)
         } else {
+            clearSearch()
             position += 1
             sent = false
             send()
@@ -242,6 +273,7 @@ final class Flow: ObservableObject {
     }
     func returnToReview() {
         guard !inFlight else { return }
+        clearSearch()
         // Preserve the current and remaining selections, excluding completed steps.
         for group in groups.prefix(position) {
             selected.subtract(group.map(\.id))
@@ -249,7 +281,6 @@ final class Flow: ObservableObject {
         stage = .review
         position = 0
         groups = []
-        combined = false
         sent = false
         hint = nil
     }

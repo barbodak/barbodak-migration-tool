@@ -10,23 +10,28 @@ final class ExampleTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples")
         let names = ["Orbit", "Maple", "Harbor"]
         var batch = Batch()
-        for i in [2, 0, 1] {
+        let order: [(scanned: Int, next: Int?)] = [(2, 0), (0, 1), (1, nil)]
+        for (i, next) in order {
             let path = directory.appendingPathComponent("\(i + 1)-\(names[i].lowercased()).png")
             let text = try XCTUnwrap(QRReader.read(VNImageRequestHandler(url: path)))
             let page = try ExportPage(text)
             XCTAssertEqual(page.index, i)
             XCTAssertEqual(page.total, names.count)
             XCTAssertTrue(try batch.add(page))
+            XCTAssertEqual(batch.missing, next)
             XCTAssertFalse(try batch.add(page))
+            XCTAssertEqual(batch.missing, next)
         }
         XCTAssertTrue(batch.complete)
-        let steps = batch.groups(selecting: Set(batch.accounts.map(\.id)), combined: false)
-        XCTAssertEqual(steps.count, names.count)
-        for (name, step) in zip(names, steps) {
-            let account = try XCTUnwrap(step.first)
+        let groups = batch.groups(selecting: Set(batch.accounts.map(\.id)))
+        XCTAssertEqual(groups.count, 1)
+        let url = try XCTUnwrap(batch.handoffURL(for: XCTUnwrap(groups.first)))
+        XCTAssertEqual(url.scheme, "otpauth-migration")
+        let imported = try ExportPage(url.absoluteString)
+        XCTAssertEqual(imported.accounts.count, names.count)
+        for (name, account) in zip(names, imported.accounts) {
             XCTAssertEqual(account.service, "Demo " + name)
             XCTAssertEqual(account.username, name.lowercased() + "@example.com")
-            XCTAssertEqual(account.setupURL()?.scheme, "apple-otpauth")
             XCTAssertEqual(account.code(at: Date())?.count, 6)
         }
     }

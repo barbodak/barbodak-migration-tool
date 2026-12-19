@@ -90,7 +90,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         }
         let began = CACurrentMediaTime()
         let opening = start.height <= notch.barHeight + 1 && !compact
-        let duration = opening ? 0.53 : compact ? 0.28 : 0.32
+        let expandingScanner = stage == .scan && !compact && !opening && end.height > start.height
+        let duration = opening ? 0.53 : compact ? 0.28 : expandingScanner ? 0.46 : 0.32
         let timer = Timer(timeInterval: 1 / 120, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self else {
@@ -102,7 +103,10 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 let x = opening ? min(1, t * 1.95) : compact ? max(0, (t - 0.42) / 0.58) : t
                 let y = opening ? max(0, (t - 0.15) / 0.85) : compact ? min(1, t * 1.35) : t
                 let fx = x * x * (3 - 2 * x)
-                let fy = compact ? y * y * (3 - 2 * y) : 1 + 2.1 * pow(y - 1, 3) + 1.1 * pow(y - 1, 2)
+                // Keep the scanner's physical guide at or below its final scale.
+                let fy =
+                    compact || expandingScanner
+                    ? y * y * (3 - 2 * y) : 1 + 2.1 * pow(y - 1, 3) + 1.1 * pow(y - 1, 2)
                 let w = round(start.width + (end.width - start.width) * fx)
                 let h = round(start.height + (end.height - start.height) * fy)
                 let rect = NSRect(x: end.midX - w / 2, y: end.maxY - h, width: w, height: h)
@@ -169,23 +173,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
                     case 0: flow.stage = .select
                     case 1: flow.scan()
                     case 2, 3: flow.receive(.success(try ExportPage(Samples.pages[i - 2])))
-                    case 4: flow.beginTransfer()
-                    case 5:
-                        precondition(flow.groups.count == 5 && flow.current.first?.service == "GitHub")
-                        flow.send()
-                        precondition(flow.position == 0 && !flow.collapsed)
-                        flow.toggle()
+                    case 4:
+                        flow.beginTransfer()
+                        precondition(flow.groups.count == 1 && flow.current == flow.eligible)
+                        precondition(flow.collapsed && flow.stage == .transfer)
+                    case 5: flow.toggle()
                     case 6:
-                        flow.toggle()
-                        for account in flow.eligible.dropFirst() {
-                            flow.advance()
-                            precondition(flow.current == [account] && !flow.collapsed)
-                            try await Task.sleep(for: .milliseconds(450))
-                            let header = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-                            view.cacheDisplay(in: view.bounds, to: header)
-                            try header.representation(using: .png, properties: [:])!.write(
-                                to: URL(fileURLWithPath: ".build/demo-transfer-\(flow.position).png"))
-                        }
                         flow.advance()
                         precondition(flow.stage == .done && flow.groups.isEmpty && flow.batch.pages.isEmpty)
                     case 7: flow.stage = .permission
@@ -199,7 +192,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 if CommandLine.arguments.contains("--version") {
-    print("Barbodak’s Migration Tool 0.1.0")
+    print("Barbodak’s Migration Tool 0.2.0")
 } else if !CommandLine.arguments.contains("--demo")
     && Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") == nil
 {
