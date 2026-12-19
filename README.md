@@ -4,7 +4,19 @@ A small Swift app for moving time-based verification codes from Google Authentic
 
 ## Try it on your Mac
 
-Requires macOS 15 or newer and Xcode or Apple’s Command Line Tools with a macOS 15 or newer SDK. With access to this repository, run the following in Terminal.
+Requires macOS 15 or newer and Xcode or Apple’s Command Line Tools with a macOS 15 or newer SDK. With Homebrew installed, paste this into Terminal to install and launch the app.
+
+```sh
+brew tap barbodak/migration-tool https://github.com/barbodak/barbodak-migration-tool.git && brew install barbodak/migration-tool/barbodak-migration-tool && barbodak-migration-tool
+```
+
+**[Open the three test QRs on your phone](Examples/README.md)** and choose **Next → Scan** on your Mac. Use only disposable logins with these public test codes. For a preview without camera access, run `barbodak-migration-tool --demo`.
+
+[Watch the 32-second walkthrough](Docs/Walkthrough.gif) · [Download the offline test page](https://github.com/barbodak/barbodak-migration-tool/releases/download/v0.1.0/Test-QRs.html)
+
+To remove the Homebrew installation, run `brew uninstall barbodak-migration-tool` and `brew untap barbodak/migration-tool`.
+
+## Build without Homebrew
 
 ```sh
 git clone https://github.com/barbodak/barbodak-migration-tool.git
@@ -13,10 +25,6 @@ make run
 ```
 
 If you received a ZIP, unzip it and run `make run` inside the extracted folder. The app builds locally and opens at the top of your screen. The build is ad-hoc signed and has not been notarized by Apple.
-
-**Start with the [three sample QRs](Examples/README.md)** on your phone. If you have the ZIP, send `Examples/Test-QRs.html` to your phone and open it in a browser, or use the three PNGs in the same folder. Use **Next → Scan** on your Mac. You can try the full scanner without showing any of your real accounts. Only attach these public test codes to disposable logins.
-
-[Watch the 32-second walkthrough](Docs/Walkthrough.gif)
 
 ## Local commands
 
