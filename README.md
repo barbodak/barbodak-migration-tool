@@ -1,8 +1,8 @@
 # Barbodak’s Migration Tool
 
-Scan your full **Google Authenticator** export with your Mac’s camera. Choose which codes to import into **Apple Passwords**.
+Even when your Mac fills in your password, you may still need your phone for the verification code. Apple Passwords can [suggest the code in the sign-in field](https://support.apple.com/guide/passwords/mchl873a6e72/mac). You can also [unlock Passwords with Touch ID](https://support.apple.com/en-gb/105115) and find the code alongside the saved login.
 
-[Unlock Passwords with Touch ID](https://support.apple.com/en-gb/105115) and [AutoFill verification codes](https://support.apple.com/guide/passwords/mchl873a6e72/mac) without reaching for your phone.
+This tool uses your Mac’s camera to scan a Google Authenticator export, even when it spans several QR codes. You choose which accounts to move to Apple Passwords.
 
 ![Three sample QR screens, account selection, and a screenshot of the Apple Passwords import window.](Docs/Walkthrough.gif)
 
