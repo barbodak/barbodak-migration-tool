@@ -297,7 +297,10 @@ struct Island: View {
                 Link("Made by @barbodak", destination: URL(string: "https://github.com/barbodak")!)
                     .help("View @barbodak on GitHub")
                 Text("·").accessibilityHidden(true)
-                Link(destination: URL(string: "https://github.com/barbodak/barbodak-migration-tool")!) {
+                Link(
+                    destination: URL(
+                        string: "https://github.com/barbodak/google-auth-to-apple-passwords-migration-tool")!
+                ) {
                     HStack(spacing: 5) {
                         Image(systemName: "star").accessibilityHidden(true)
                         Text("Star on GitHub")

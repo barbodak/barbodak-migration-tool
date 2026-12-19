@@ -1,9 +1,9 @@
 class BarbodakMigrationTool < Formula
   desc "Move Google Authenticator codes to Apple Passwords on your Mac"
-  homepage "https://github.com/barbodak/barbodak-migration-tool"
-  url "https://github.com/barbodak/barbodak-migration-tool/releases/download/v0.2.0/barbodak-migration-tool-0.2.0.tar.gz"
-  version "0.2.0"
-  sha256 "27da7a5671c32936d8b893197af695f5c2b6c1a7c0c0bb1bda83f1268b116017"
+  homepage "https://github.com/barbodak/google-auth-to-apple-passwords-migration-tool"
+  url "https://github.com/barbodak/google-auth-to-apple-passwords-migration-tool/releases/download/v0.2.1/barbodak-migration-tool-0.2.1.tar.gz"
+  version "0.2.1"
+  sha256 "6962990746889e88942ac127a17df48383d8685a037dffac4979df1ccf8d9d2f"
 
   depends_on macos: :sequoia
 

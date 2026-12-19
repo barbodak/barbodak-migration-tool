@@ -42,33 +42,75 @@ struct Scanner<Back: View, Steps: View>: View {
         }
     }
 
-    @ViewBuilder private var guidance: some View {
-        if let index = flow.batch.missing, flow.hint == nil {
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Scan screen").font(.system(size: 23, design: .serif)).tracking(-0.45).accessibilityHidden(
-                    true)
-                ScreenNumber(number: index + 1, total: flow.batch.total, height: notch.height(.scan))
-                    .id(flow.batch.pages.count)
-                Group {
-                    if flow.cue != .place {
-                        Text(title)
-                    } else if let last = flow.lastScannedIndex, index == last + 1 {
-                        Text("Tap **Next** on your phone, then scan again.")
-                    } else {
-                        Text("Find this QR code on your phone and scan it.")
-                    }
-                }.lineLimit(2, reservesSpace: true).font(.system(size: 15)).foregroundStyle(.white.opacity(0.9))
-                    .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 9) {
-                Text(title).font(.system(size: 23, design: .serif)).tracking(-0.45)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                Text(instruction).font(.system(size: 14)).lineSpacing(3)
-                    .foregroundStyle(.white.opacity(0.76))
-                    .fixedSize(horizontal: false, vertical: true)
+    private var cueAnimation: Animation? {
+        reduce ? nil : .easeInOut(duration: 0.22)
+    }
+
+    private func pageInstruction(_ index: Int) -> Text {
+        if flow.cue != .place { return Text(title) }
+        if let last = flow.lastScannedIndex, index == last + 1 {
+            return Text("Tap **Next** on your phone, then scan again.")
+        }
+        return Text("Find this QR code on your phone and scan it.")
+    }
+
+    private var guidance: some View {
+        let missing = flow.hint == nil ? flow.batch.missing : nil
+        return ZStack(alignment: .leading) {
+            if let index = missing {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Scan screen").font(.system(size: 23, design: .serif)).tracking(-0.45)
+                        .accessibilityHidden(true)
+                    ScreenNumber(number: index + 1, total: flow.batch.total, height: notch.height(.scan))
+                    let prompt = pageInstruction(index)
+                    prompt.lineLimit(2, reservesSpace: true).font(.system(size: 15))
+                        .foregroundStyle(.white.opacity(0.9)).lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity).animation(cueAnimation, value: prompt)
+                }
+                .transition(.opacity)
+            } else {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(title).font(.system(size: 23, design: .serif)).tracking(-0.45)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .contentTransition(.opacity).animation(cueAnimation, value: title)
+                    Text(instruction).font(.system(size: 14)).lineSpacing(3)
+                        .foregroundStyle(.white.opacity(0.76))
+                        .lineLimit(3...).fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity).animation(cueAnimation, value: instruction)
+                }
+                .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .animation(reduce ? nil : .easeInOut(duration: 0.32), value: missing != nil)
+    }
+
+    private var motionGuide: some View {
+        let caption =
+            flow.cue == .steady
+            ? "Hold still"
+            : flow.cue == .pull ? "Keep it parallel" : "Pull back in 1 second"
+        return ZStack {
+            // Keep the diagram mounted so a new cue can continue the current stroke.
+            VStack(spacing: 10) {
+                PullDiagram(cue: flow.cue, laptop: atDisplay, demo: flow.demo)
+                Text(caption).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                    .contentTransition(.opacity).animation(cueAnimation, value: caption)
+            }
+            .opacity(direction == nil ? 1 : 0)
+            .accessibilityHidden(direction != nil)
+            if let direction {
+                VStack(spacing: 20) {
+                    Image(systemName: direction.symbol)
+                        .font(.system(size: 66, weight: .light))
+                        .frame(width: 84, height: 80)
+                    Text(direction.message).font(.system(size: 16, weight: .medium))
+                }
+                .id(direction.symbol).transition(.opacity).accessibilityHidden(true)
+            }
+        }
+        .animation(cueAnimation, value: direction)
     }
 
     var body: some View {
@@ -80,9 +122,7 @@ struct Scanner<Back: View, Steps: View>: View {
                     steps
                     if flow.devices.count > 1 { cameraMenu }
                 }.padding(.leading, -6)
-                Spacer()
                 guidance
-                Spacer()
                 if flow.demo {
                     Primary(name: "Try sample \(flow.batch.pages.count + 1) of 2") {
                         if let index = Samples.pages.indices.first(where: { flow.batch.pages[$0] == nil }),
@@ -97,25 +137,7 @@ struct Scanner<Back: View, Steps: View>: View {
             }.frame(width: side, alignment: .leading)
 
             Spacer(minLength: 0)
-            Group {
-                if let direction {
-                    VStack(spacing: 20) {
-                        Image(systemName: direction.symbol)
-                            .font(.system(size: 66, weight: .light))
-                        Text(direction.message).font(.system(size: 16, weight: .medium))
-                    }.accessibilityHidden(true)
-                } else {
-                    VStack(spacing: 10) {
-                        PullDiagram(cue: flow.cue, laptop: atDisplay).id(flow.cue)
-                        Text(
-                            flow.cue == .steady
-                                ? "Hold still"
-                                : flow.cue == .pull ? "Keep it parallel" : "Pull back in 1 second"
-                        )
-                        .font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.9))
-                    }
-                }
-            }.frame(width: side)
+            motionGuide.frame(width: side)
         }
         .opacity(max(0, min(1, (reveal - 0.32) / 0.68)))
         .background(alignment: .top) {
@@ -133,7 +155,7 @@ struct Scanner<Back: View, Steps: View>: View {
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             flow.beginPull()
             do {
-                try await Task.sleep(for: .milliseconds(1300))
+                try await Task.sleep(for: .milliseconds(1650))
                 flow.alignment = PhoneAlignment(bounds: CGRect(x: 0.53, y: 0.1, width: 0.27, height: 0.5))
                 try await Task.sleep(for: .seconds(1))
                 flow.alignment = PhoneAlignment(bounds: CGRect(x: 0.37, y: 0.25, width: 0.26, height: 0.5))
@@ -164,21 +186,18 @@ private struct ScreenNumber: View {
     let total: Int
     let height: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var appeared = false
 
     var body: some View {
         let size = min(height * 0.26, total < 10 ? 98 : total < 100 ? 76 : 52)
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Text(String(number)).font(.system(size: size, weight: .light)).tracking(-size * 0.05)
+                .contentTransition(reduce ? .identity : .numericText(value: Double(number)))
+                .animation(reduce ? nil : .smooth(duration: 0.36), value: number)
             Text("/").font(.system(size: size * 0.6, weight: .ultraLight)).foregroundStyle(.white.opacity(0.45))
             Text(String(total)).font(.system(size: size * 0.48, weight: .light)).foregroundStyle(
                 .white.opacity(0.74))
         }
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
-        .scaleEffect(reduce || appeared ? 1 : 0.65, anchor: .leading)
-        .onAppear {
-            withAnimation(reduce ? nil : .spring(duration: 0.52, bounce: 0.27)) { appeared = true }
-        }
         .accessibilityElement(children: .ignore).accessibilityLabel("Scan screen \(number) of \(total)")
     }
 }
@@ -209,6 +228,7 @@ extension PhoneAlignment {
 private struct PullDiagram: View {
     let cue: Flow.Cue
     let laptop: Bool
+    let demo: Bool
     @State private var distance: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -242,22 +262,22 @@ private struct PullDiagram: View {
             .accessibilityHidden(true)
             .task(id: reduce ? nil : cue) {
                 guard !reduce else { return }
-                if cue == .steady {
-                    distance = 1
+                let pull = Animation.timingCurve(0.28, 0, 0.72, 1, duration: 1)
+                let reset = Animation.easeInOut(duration: 0.46)
+                if cue == .pull || cue == .steady {
+                    withAnimation(pull) { distance = 1 }
                     return
                 }
-                distance = 0
+                withAnimation(reset) { distance = 0 }
+                // Demo mode schedules its own pull. Don't preview the same stroke twice.
+                if demo && cue == .place { return }
                 do {
-                    if cue == .pull {
-                        withAnimation(.linear(duration: 1)) { distance = 1 }
-                        return
-                    }
                     while !Task.isCancelled {
                         try await Task.sleep(for: .milliseconds(900))
-                        withAnimation(.linear(duration: 1)) { distance = 1 }
+                        withAnimation(pull) { distance = 1 }
                         try await Task.sleep(for: .milliseconds(1700))
-                        withAnimation(.easeInOut(duration: 0.38)) { distance = 0 }
-                        try await Task.sleep(for: .milliseconds(380))
+                        withAnimation(reset) { distance = 0 }
+                        try await Task.sleep(for: .milliseconds(460))
                     }
                 } catch { return }
             }
