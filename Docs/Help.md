@@ -1,0 +1,9 @@
+# Installation and troubleshooting
+
+- **Already installed?** Run `brew update && brew upgrade barbodak/migration-tool/barbodak-migration-tool`. To remove the tap after uninstalling, run `brew untap barbodak/migration-tool`.
+- **Building from source?** You'll need Xcode or Apple's Command Line Tools with a macOS 15 or newer SDK. [Download the source](https://github.com/barbodak/google-auth-to-apple-passwords-migration-tool/archive/refs/heads/main.zip), unzip it, and run `make run` in the folder. Both installation methods build locally. The app is ad-hoc signed and hasn't been notarized by Apple.
+- **Missed a QR?** Repeat the motion or go back to the requested export screen. Duplicate scans are ignored. The scanner expects Google Authenticator exports and supports time-based SHA-1 codes with a 30-second period and six or eight digits.
+- **Can't find a login?** Right-click a review row to copy the service or username. The app clears its copy after about a minute or when the session ends if the clipboard is unchanged. Clipboard managers may keep a copy. The app never copies setup keys or rotating codes.
+- **Dismissed the import?** Reopen the panel and choose **Open again**, or go back and uncheck accounts you already added. The app uses an undocumented migration link to open Apple Passwords and can't tell which logins you saved. The link contains setup keys. Keep your screen private during migration.
+- **Prefer separate devices?** Saving a password and its code together changes what someone with access to your unlocked vault can reach. You can leave individual accounts in Google Authenticator.
+- **Want to inspect the build?** See the [Homebrew formula](../Formula/barbodak-migration-tool.rb), [build script](../Packaging/build.sh), and [tests](../Tests/MigrationTests). Run `make test` to check the code locally.
