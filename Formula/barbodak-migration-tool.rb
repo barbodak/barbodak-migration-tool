@@ -1,15 +1,14 @@
 class BarbodakMigrationTool < Formula
   desc "Move Google Authenticator codes to Apple Passwords on your Mac"
   homepage "https://github.com/barbodak/google-auth-to-apple-passwords-migration-tool"
-  url "https://github.com/barbodak/google-auth-to-apple-passwords-migration-tool/releases/download/v0.2.1/barbodak-migration-tool-0.2.1.tar.gz"
-  version "0.2.1"
-  sha256 "6962990746889e88942ac127a17df48383d8685a037dffac4979df1ccf8d9d2f"
+  url "https://github.com/barbodak/google-auth-to-apple-passwords-migration-tool/releases/download/v0.2.2/barbodak-migration-tool-0.2.2-universal.tar.gz"
+  version "0.2.2"
+  sha256 "63c48fd7132ba1468143ad7c85ed0445e0a24bcd814dfda12d234c98d628c451"
 
   depends_on macos: :sequoia
 
   def install
-    system "sh", "Packaging/build.sh", "--disable-sandbox"
-    libexec.install "dist/Barbodak’s Migration Tool.app"
+    libexec.install "Barbodak’s Migration Tool.app"
     (bin/"barbodak-migration-tool").write <<~SH
       #!/bin/sh
       case "$1" in
@@ -23,6 +22,8 @@ class BarbodakMigrationTool < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/barbodak-migration-tool --version")
-    system "/usr/bin/codesign", "--verify", "--strict", "#{libexec}/Barbodak’s Migration Tool.app"
+    app = libexec/"Barbodak’s Migration Tool.app"
+    assert_path_exists app/"Contents/MacOS/BarbodakMigrationTool"
+    system "/usr/bin/codesign", "--verify", "--strict", "--all-architectures", app
   end
 end

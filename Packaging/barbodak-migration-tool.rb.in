@@ -8,8 +8,7 @@ class BarbodakMigrationTool < Formula
   depends_on macos: :sequoia
 
   def install
-    system "sh", "Packaging/build.sh", "--disable-sandbox"
-    libexec.install "dist/Barbodak’s Migration Tool.app"
+    libexec.install "Barbodak’s Migration Tool.app"
     (bin/"barbodak-migration-tool").write <<~SH
       #!/bin/sh
       case "$1" in
@@ -23,6 +22,8 @@ class BarbodakMigrationTool < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/barbodak-migration-tool --version")
-    system "/usr/bin/codesign", "--verify", "--strict", "#{libexec}/Barbodak’s Migration Tool.app"
+    app = libexec/"Barbodak’s Migration Tool.app"
+    assert_path_exists app/"Contents/MacOS/BarbodakMigrationTool"
+    system "/usr/bin/codesign", "--verify", "--strict", "--all-architectures", app
   end
 end

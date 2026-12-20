@@ -1,8 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-app="dist/Barbodak’s Migration Tool.app"
-# Homebrew runs its own build sandbox. SwiftPM's nested sandbox isn't supported there.
+app="${OUTPUT_DIR:-dist}/Barbodak’s Migration Tool.app"
 swift build -c release --product BarbodakMigrationTool "$@"
 bin="$(swift build -c release --show-bin-path "$@")"
 mkdir -p "$app/Contents/MacOS"

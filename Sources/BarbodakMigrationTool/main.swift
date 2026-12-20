@@ -192,7 +192,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 if CommandLine.arguments.contains("--version") {
-    print("Barbodak’s Migration Tool 0.2.1")
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    print("Barbodak’s Migration Tool \(version ?? "development build")")
 } else if !CommandLine.arguments.contains("--demo")
     && Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") == nil
 {
